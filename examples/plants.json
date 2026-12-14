@@ -1,0 +1,13 @@
+{
+  "title": "Plants",
+  "entries": [
+    { "word": "PHOTOSYNTHESIS", "hint": "How plants produce their own food" },
+    { "word": "CHLOROPHYLL", "hint": "The green pigment found in plants" },
+    { "word": "OXYGEN", "hint": "A gas released by plants" },
+    { "word": "ROOTS", "hint": "The part of a plant that absorbs water" },
+    { "word": "SEED", "hint": "What can grow into a new plant" },
+    { "word": "STEM", "hint": "The part that supports leaves and flowers" },
+    { "word": "LEAF", "hint": "A plant organ that captures sunlight" },
+    { "word": "POLLEN", "hint": "Powder involved in plant reproduction" }
+  ]
+}

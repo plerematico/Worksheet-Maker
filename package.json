@@ -1,0 +1,10 @@
+{
+  "name": "puzzle-worksheet-generator",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "An independent browser-based crossword and word-search worksheet generator.",
+  "scripts": {
+    "test": "node --test"
+  }
+}
