@@ -1,0 +1,476 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Puzzle Worksheet Generator</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f3f5f8;color:#202633;font:15px Arial,sans-serif}
+.app{max-width:1240px;margin:auto;padding:24px}
+.top{margin-bottom:18px}
+.top h1{margin:0 0 5px;font-size:25px}
+.sub,.help{color:#687386;font-size:13px}
+.layout{display:grid;grid-template-columns:330px minmax(0,1fr);gap:18px;align-items:start}
+.panel,.preview{background:#fff;border:1px solid #dce1e8;border-radius:12px;padding:18px}
+.panel h2,.preview h2{font-size:16px;margin:0 0 10px}
+.panel h2:not(:first-child){margin-top:22px}
+.field{margin:12px 0}
+.field label{display:block;font-weight:bold;font-size:13px;margin-bottom:6px}
+.field input,.field textarea,.field select{width:100%;border:1px solid #cbd2dc;border-radius:7px;padding:9px;font:inherit}
+.field textarea{min-height:240px;resize:vertical;line-height:1.5}
+.help{line-height:1.45;margin-top:5px}
+.file-label{display:block;border:1px dashed #9db4e8;background:#eef3ff;border-radius:8px;padding:12px;font-size:13px;margin-bottom:6px}
+.file-label strong{display:block;margin-bottom:3px}
+.file-label input{display:block;margin-top:8px;width:100%;font-size:12px}
+.check{display:flex;align-items:center;gap:8px;font-size:14px;margin:8px 0;cursor:pointer}
+.check input{margin:0}
+.buttons{display:flex;gap:7px;flex-wrap:wrap;margin-top:12px}
+.button{border:0;border-radius:7px;padding:10px 13px;font:inherit;font-weight:bold;cursor:pointer}
+.button.wide{width:100%;padding:13px}
+.primary{background:#245bd6;color:#fff}
+.secondary{background:#e9edf4;color:#273247}
+.button:disabled{opacity:.4;cursor:not-allowed}
+.button:focus-visible,.tab:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid #245bd6;outline-offset:2px}
+.status{font-size:13px;line-height:1.5;margin-top:12px}
+.status.error{color:#b42318}.status.ok{color:#147a43}.status.info{color:#43516a}
+.preview-head{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.preview-head h2{margin:0}
+.tabs{display:flex;gap:6px;margin:12px 0 0}
+.tab{border:0;border-radius:6px 6px 0 0;padding:9px 14px;background:#edf0f5;font:inherit;font-weight:bold;cursor:pointer;color:#273247}
+.tab.active{background:#dce7ff;color:#1747a5}
+.tab .tick{color:#147a43;margin-left:4px}
+.toolbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:#dce7ff;border-radius:0 8px 8px 8px;padding:10px 12px;margin-bottom:6px}
+.toolbar .check{margin:0 auto 0 0;font-weight:bold}
+.approve{background:#fff;color:#147a43;border:2px solid #147a43}
+.approve.approved{background:#147a43;color:#fff}
+.print-hint{font-size:12px;color:#667085;margin:0 0 12px;min-height:16px}
+.small-note{font-size:13px;margin-top:10px;min-height:18px}
+.small-note.warn{color:#b42318}
+.empty{color:#7b8492;text-align:center;padding:120px 10px}
+
+/* ---- preview holder: shows the real A4 sheet, scaled to fit ---- */
+.page-holder{background:#e4e8ef;border-radius:8px;padding:12px;min-height:300px}
+.page-wrap{margin:0 auto;position:relative}
+.paper{width:210mm;height:297mm;padding:10mm;background:#fff;box-shadow:0 1px 8px rgba(0,0,0,.22);transform-origin:0 0;position:absolute;left:0;top:0}
+
+/* ---- the sheet itself (identical on screen and in print) ---- */
+.sheet{width:190mm;height:275mm;display:flex;flex-direction:column;background:#fff;color:#111;overflow:hidden;font-family:Arial,sans-serif}
+.sheet *{box-sizing:border-box}
+.sheet-head{flex:none}
+.sheet .puzzle-title{font-size:18pt;line-height:1.15;text-align:center;margin:0 0 1.5mm}
+.head-row{display:flex;justify-content:space-between;align-items:flex-start;gap:6mm;margin:3mm 0 3mm}
+.sheet .instr{font-size:10.5pt;line-height:1.3;margin:0;max-width:112mm}
+.namebox{flex:none;width:70mm;height:12mm;border:1px solid #222;margin-left:auto}
+.grid-area{flex:1 1 0;min-height:0;display:flex;align-items:center;justify-content:center}
+.grid{border-collapse:collapse;table-layout:fixed;margin:0}
+.grid td{width:var(--c,20px);height:var(--c,20px);border:1px solid #222;text-align:center;vertical-align:middle;position:relative;font-size:calc(var(--c,20px)*.58);font-weight:bold;padding:0;line-height:1}
+.grid.cross td.blank{border:0}
+.grid.ws-grid td{width:7.5mm;height:6.9mm;border:0;font-size:15pt;font-weight:normal}
+.grid td .num{position:absolute;top:1px;left:2px;font-size:max(6px,calc(var(--c,20px)*.27));font-weight:normal;line-height:1}
+.grid.cross td.sol{color:#173e91}
+.answer-letter{color:#111}
+.grid td{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.clues{flex:none;display:grid;grid-template-columns:1fr 1fr;gap:6mm;margin-top:4mm;font-size:var(--cf,9pt);line-height:1.25}
+.clue-group h3{font-size:1.15em;margin:0 0 1.5mm}
+.clue-group ol{margin:0;padding-left:7mm}
+.clue-group li{margin-bottom:.45em;padding-left:1mm}
+.ws-words{flex:none;margin-top:3mm;display:flex;gap:1mm 6mm;flex-wrap:wrap;justify-content:center;font-size:10pt}
+.found-box{flex:none;margin-top:4mm}
+table.found{width:100%;border-collapse:collapse;table-layout:fixed}
+table.found td{border:1px solid #222;padding:0}
+table.found td.none{border:0}
+.fcell{height:10mm;display:flex;align-items:center;justify-content:center;font-size:11pt;font-weight:bold;color:#173e91}
+
+#printArea{position:fixed;left:-10000px;top:0;visibility:hidden}
+@media(max-width:900px){.layout{grid-template-columns:1fr}}
+@page{size:A4 portrait;margin:10mm}
+@media print{
+ html,body{background:#fff}
+ .app{display:none!important}
+ #printArea{position:static;visibility:visible}
+ #printArea .sheet{break-after:page;page-break-after:always}
+ #printArea .sheet:last-child{break-after:auto;page-break-after:auto}
+}
+</style>
+<script defer src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+</head>
+<body>
+<div class="app">
+<header class="top"><h1>Puzzle Worksheet Generator</h1><div class="sub">One word list: crossword on the front, word search on the back</div></header>
+<main class="layout">
+
+<section class="panel">
+ <h2>Words</h2>
+ <label class="file-label"><strong>Import Excel (.xlsx)</strong>Column A = words · Column B = hints<input type="file" id="workbook" accept=".xlsx,.xls"></label>
+ <div class="field"><label for="title">Worksheet title</label><input id="title" value="Vocabulary Worksheet" maxlength="80"></div>
+ <div class="field"><label for="entries">Words and hints</label><textarea id="entries" spellcheck="false" placeholder="adapt to change something&#10;challenge something difficult&#10;neuralnetwork a computer system modelled on the brain"></textarea>
+  <div class="help">One per line: the word, a space, then the hint. For a term made of two words, type it as one word (neuralnetwork). Two Excel columns pasted here also work.</div></div>
+ <div class="buttons" style="margin-top:0"><button class="button secondary" id="sample">Load sample list</button></div>
+
+ <h2>Crossword</h2>
+ <label class="check"><input type="checkbox" id="cwBack"> Backwards words allowed</label>
+
+ <h2>Word search</h2>
+ <label class="check"><input type="checkbox" id="wsBack"> Backwards words</label>
+ <label class="check"><input type="checkbox" id="wsDiag" checked> Diagonal words</label>
+ <label class="check"><input type="checkbox" id="showbank"> Show the word list</label>
+ <div class="field"><label for="size">Grid size</label><select id="size"><option value="12">12 × 12</option><option value="16">16 × 16</option><option value="20" selected>20 × 20</option></select></div>
+
+ <div class="buttons"><button class="button primary wide" id="generate">Generate puzzles</button></div>
+ <div id="status" class="status info" aria-live="polite">Enter your words, or import an Excel file.</div>
+</section>
+
+<section class="preview">
+ <div class="preview-head"><h2>Preview (A4, as printed)</h2>
+  <div class="buttons" style="margin:0"><button class="button secondary" id="printStudent" disabled>Print worksheet</button><button class="button primary" id="printAnswers" disabled>Print solutions</button></div></div>
+ <div class="tabs" role="tablist"><button class="tab active" id="tabCross" data-tab="cross" role="tab">Crossword · Front</button><button class="tab" id="tabSearch" data-tab="search" role="tab">Word search · Back</button></div>
+ <div class="toolbar">
+  <label class="check"><input type="checkbox" id="showSol"> Show solutions</label>
+  <button class="button secondary" id="regen" disabled>↻ Regenerate crossword</button>
+  <button class="button approve" id="approve" disabled>Approve crossword</button>
+ </div>
+ <div class="print-hint" id="printHint">Printing unlocks once both puzzles are approved.</div>
+ <div id="crossPage" class="page-holder"></div>
+ <div id="searchPage" class="page-holder" hidden></div>
+ <div id="placeNote" class="small-note" aria-live="polite"></div>
+</section>
+
+</main>
+</div>
+<div id="printArea"></div>
+
+<script>
+const $=id=>document.getElementById(id);
+const MM=96/25.4;
+const state={entries:[],cw:null,ws:null,approved:{cross:false,search:false},tab:'cross',cwOpts:null,wsOpts:null};
+const sample='adapt to change something\nchallenge something difficult\ncreative using imagination\nexplore to discover a place\nknowledge information and understanding\npractice to do something repeatedly';
+
+function normalizeWord(s){return String(s??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/[^A-Z]/g,'');}
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function setStatus(msg,type='info'){$('status').textContent=msg;$('status').className='status '+type;}
+function title(){return $('title').value.trim()||'Word Puzzle';}
+
+/* ---------- input ---------- */
+function cleanHint(hint,word){
+ let h=String(hint??'');
+ h=h.replace(/^[\s:：]+/,'').replace(/^[-–—=]\s+/,'');           // leftover separators
+ if(word){const w=word.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');h=h.replace(new RegExp('^'+w+'\\s*[:：]\\s*','i'),'');}  // hint that repeats "word:"
+ return h.replace(/[\s:：]+$/,'').trim();
+}
+function parseEntries(){
+ const lines=$('entries').value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
+ const seen=new Set();
+ return lines.map((line,i)=>{
+  const m=line.match(/^([^\s:：]+)[\s:：]+(.*)$/);      // first word, then a space (a colon is tolerated), then the hint
+  const raw=(m?m[1]:line.replace(/[\s:：]+$/,'')).trim();
+  const hint=cleanHint(m?m[2]:'',raw);
+  const word=normalizeWord(raw);
+  if(word.length<2)throw Error(`Line ${i+1}: “${raw||line}” needs a word with at least two letters.`);
+  if(word.length>25)throw Error(`“${raw}” is too long (maximum 25 letters, spaces ignored).`);
+  if(seen.has(word))throw Error(`“${raw}” appears twice.`);
+  seen.add(word);
+  return{id:i,word,display:raw,hint:hint||'Write a clue for this word.',hasHint:!!hint};
+ });
+}
+
+/* ---------- crossword ---------- */
+function crossword(entries,backwards){
+ const N=45,CR=22;
+ const dirs=[{name:'across',dr:0,dc:1,bit:1},{name:'down',dr:1,dc:0,bit:2}];
+ if(backwards)dirs.push({name:'across',dr:0,dc:-1,bit:1});
+ const byLen=[...entries].sort((a,b)=>b.word.length-a.word.length);
+ let best=null;const t0=Date.now();
+ for(let attempt=0;attempt<80&&(attempt<10||Date.now()-t0<1500);attempt++){
+  const grid=Array.from({length:N},()=>Array(N).fill(''));
+  const used=Array.from({length:N},()=>Array(N).fill(0));
+  const placed=[];
+  const place=(e,r,c,d)=>{for(let k=0;k<e.word.length;k++){const rr=r+d.dr*k,cc=c+d.dc*k;grid[rr][cc]=e.word[k];used[rr][cc]|=d.bit;}placed.push({...e,row:r,col:c,dir:d});};
+  const find=e=>{
+   const out=[],seen=new Set(),L=e.word.length;
+   for(let r=1;r<N-1;r++)for(let c=1;c<N-1;c++){
+    const g=grid[r][c];if(!g)continue;
+    for(let i=0;i<L;i++){
+     if(e.word[i]!==g)continue;
+     for(const d of dirs){
+      const sr=r-d.dr*i,sc=c-d.dc*i,er=sr+d.dr*(L-1),ec=sc+d.dc*(L-1);
+      if(Math.min(sr,er)<1||Math.max(sr,er)>=N-1||Math.min(sc,ec)<1||Math.max(sc,ec)>=N-1)continue;
+      const key=sr+','+sc+','+d.dr+','+d.dc;if(seen.has(key))continue;seen.add(key);
+      if(grid[sr-d.dr][sc-d.dc]||grid[er+d.dr][ec+d.dc])continue;
+      let ok=true,cross=0;
+      for(let k=0;k<L&&ok;k++){
+       const rr=sr+d.dr*k,cc=sc+d.dc*k,old=grid[rr][cc];
+       if(old){if(old!==e.word[k]||(used[rr][cc]&d.bit))ok=false;else cross++;}
+       else{const nb=d.dr===0?[[rr-1,cc],[rr+1,cc]]:[[rr,cc-1],[rr,cc+1]];if(nb.some(([a,b])=>grid[a][b]))ok=false;}
+      }
+      if(ok&&cross)out.push({row:sr,col:sc,dir:d,cross,mr:(sr+er)/2,mc:(sc+ec)/2});
+     }
+    }
+   }
+   return out;
+  };
+  const first=byLen[Math.floor(Math.random()*Math.min(3,byLen.length))];
+  place(first,CR,Math.floor((N-first.word.length)/2),dirs[0]);
+  let remaining=entries.filter(x=>x!==first).sort(()=>Math.random()-.5).sort((a,b)=>b.word.length-a.word.length);
+  for(let pass=0;pass<3&&remaining.length;pass++){
+   const next=[];
+   for(const e of remaining){
+    const cands=find(e);
+    if(!cands.length){next.push(e);continue;}
+    let r0=N,r1=0,c0=N,c1=0;
+    for(const p of placed){const er=p.row+p.dir.dr*(p.word.length-1),ec=p.col+p.dir.dc*(p.word.length-1);r0=Math.min(r0,p.row,er);r1=Math.max(r1,p.row,er);c0=Math.min(c0,p.col,ec);c1=Math.max(c1,p.col,ec);}
+    const cr=(r0+r1)/2,cc=(c0+c1)/2;
+    let pick=null,bestScore=-1e9;
+    for(const c of cands){const s=c.cross*3-(Math.abs(c.mr-cr)+Math.abs(c.mc-cc))*.25+Math.random()*2;if(s>bestScore){bestScore=s;pick=c;}}
+    place(e,pick.row,pick.col,pick.dir);
+   }
+   remaining=next;
+  }
+  let r0=N,r1=0,c0=N,c1=0;
+  for(const p of placed){const er=p.row+p.dir.dr*(p.word.length-1),ec=p.col+p.dir.dc*(p.word.length-1);r0=Math.min(r0,p.row,er);r1=Math.max(r1,p.row,er);c0=Math.min(c0,p.col,ec);c1=Math.max(c1,p.col,ec);}
+  const rows=r1-r0+1,cols=c1-c0+1;
+  const est=Math.min(190/cols,135/rows);                  // rough cell size (mm) this shape would get on the page
+  if(!best||placed.length>best.placed.length||(placed.length===best.placed.length&&est>best.est))best={grid,placed,r0,r1,c0,c1,est};
+ }
+ const {r0,r1,c0,c1}=best;
+ const trimmed=best.grid.slice(r0,r1+1).map(r=>r.slice(c0,c1+1));
+ const ps=best.placed.map(p=>({...p,row:p.row-r0,col:p.col-c0}));
+ const starts=[...new Set(ps.map(p=>p.row+','+p.col))].sort((a,b)=>{const [ar,ac]=a.split(',').map(Number),[br,bc]=b.split(',').map(Number);return ar-br||ac-bc;});
+ const nums=new Map(starts.map((x,i)=>[x,i+1]));
+ ps.forEach(p=>p.num=nums.get(p.row+','+p.col));
+ const by=k=>ps.filter(p=>p.dir.name===k).sort((a,b)=>a.num-b.num);
+ return{grid:trimmed,placements:ps,clues:{across:by('across'),down:by('down')},unplaced:entries.filter(e=>!ps.some(p=>p.id===e.id))};
+}
+
+/* ---------- word search ---------- */
+function wordsearch(entries,size,o){
+ const D={R:[0,1],D:[1,0],L:[0,-1],U:[-1,0],DR:[1,1],DL:[1,-1],UR:[-1,1],UL:[-1,-1]};
+ const keys=['R','D'];
+ if(o.backwards)keys.push('L','U');
+ if(o.diagonal){keys.push('DR');if(o.backwards)keys.push('DL','UR','UL');}
+ const dirs=keys.map(k=>({dr:D[k][0],dc:D[k][1]}));
+ const ordered=[...entries].sort((a,b)=>b.word.length-a.word.length);
+ let best=null;
+ for(let attempt=0;attempt<25;attempt++){
+  const grid=Array.from({length:size},()=>Array(size).fill(''));
+  const placements=[];
+  for(const e of ordered){
+   const L=e.word.length,opts=[];
+   for(const d of dirs)for(let r=0;r<size;r++)for(let c=0;c<size;c++){
+    const er=r+d.dr*(L-1),ec=c+d.dc*(L-1);
+    if(er<0||er>=size||ec<0||ec>=size)continue;
+    let ok=true;
+    for(let i=0;i<L;i++){const v=grid[r+d.dr*i][c+d.dc*i];if(v&&v!==e.word[i]){ok=false;break;}}
+    if(ok)opts.push({row:r,col:c,dir:d});
+   }
+   if(!opts.length)continue;
+   const p=opts[Math.floor(Math.random()*opts.length)];
+   for(let i=0;i<L;i++)grid[p.row+p.dir.dr*i][p.col+p.dir.dc*i]=e.word[i];
+   placements.push({...e,...p});
+  }
+  if(!best||placements.length>best.placements.length)best={grid,placements};
+  if(placements.length===entries.length)break;
+ }
+ const A='ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+ const grid=best.grid.map(r=>r.map(v=>v||A[Math.floor(Math.random()*26)]));
+ return{grid,placements:best.placements,unplaced:entries.filter(e=>!best.placements.some(p=>p.id===e.id))};
+}
+
+/* ---------- sheets (one A4 side each) ---------- */
+function head(t,sol,instr){
+ return`<div class="sheet-head"><h1 class="puzzle-title">${esc(t)}${sol?' (Solutions)':''}</h1><div class="head-row"><p class="instr">${instr}</p><div class="namebox"></div></div></div>`;
+}
+const CROSS_INSTR='The answers to this crossword are hidden in the word search on the other side. Stuck on a word, or not sure how to spell it? Look for it there!';
+const SEARCH_INSTR='The answers to the crossword on the other side are hidden in this word search. Find them, write them in the box below, and use them to help with the crossword and to check your spelling!';
+function crosswordSheet(d,t,sol){
+ const starts=new Map();d.placements.forEach(p=>starts.set(p.row+','+p.col,p.num));
+ const cells=d.grid.map((row,r)=>'<tr>'+row.map((v,c)=>{
+  if(!v)return'<td class="blank"></td>';
+  const n=starts.get(r+','+c);
+  return`<td class="filled${sol?' sol':''}">${sol?v:''}${n?`<span class="num">${n}</span>`:''}</td>`;
+ }).join('')+'</tr>').join('');
+ const list=(label,arr)=>arr.length?`<section class="clue-group"><h3>${label}</h3><ol>${arr.map(p=>`<li value="${p.num}">${sol?`<strong>${esc(p.display)}</strong> — `:''}${esc(p.hint)}</li>`).join('')}</ol></section>`:'<div></div>';
+ return`<div class="sheet cross-sheet">${head(t,sol,CROSS_INSTR)}<div class="grid-area"><table class="grid cross">${cells}</table></div><div class="clues">${list('Across',d.clues.across)}${list('Down',d.clues.down)}</div></div>`;
+}
+function foundCols(n){return Math.max(2,Math.ceil(n/5));}
+const DIR_COLORS={h:'#bcd4ff',v:'#ffd199',d:'#bfe8b5'};
+function dirType(dir){return dir.dr===0?'h':dir.dc===0?'v':'d';}
+function cellStyle(types){
+ const cols=[...types].map(k=>DIR_COLORS[k]);
+ if(cols.length===1)return`background:${cols[0]}`;
+ const step=100/cols.length;                                      // crossing words: split the cell into bands
+ return'background:linear-gradient(135deg,'+cols.map((c,i)=>`${c} ${i*step}% ${(i+1)*step}%`).join(',')+')';
+}
+function searchSheet(d,entries,t,sol){
+ const marked=new Map();
+ if(sol)for(const p of d.placements)for(let i=0;i<p.word.length;i++){const k=(p.row+p.dir.dr*i)+','+(p.col+p.dir.dc*i);if(!marked.has(k))marked.set(k,new Set());marked.get(k).add(dirType(p.dir));}
+ const rows=d.grid.map((row,r)=>'<tr>'+row.map((ch,c)=>{const ty=marked.get(r+','+c);return`<td${ty?` class="answer-letter" style="${cellStyle(ty)}"`:''}>${ch}</td>`;}).join('')+'</tr>').join('');
+ const bank=$('showbank').checked?`<div class="ws-words">${entries.map(e=>`<span>${esc(e.display)}</span>`).join('')}</div>`:'';
+ const n=entries.length,cols=foundCols(n),nrows=Math.ceil(n/cols);
+ let trs='';
+ for(let r=0;r<nrows;r++){
+  trs+='<tr>';
+  for(let c=0;c<cols;c++){
+   const i=r+c*nrows;                                   // fill down each column
+   trs+=i<n?`<td><div class="fcell">${sol?esc(entries[i].display):''}</div></td>`:'<td class="none"></td>';
+  }
+  trs+='</tr>';
+ }
+ const box=`<div class="found-box"><table class="found">${trs}</table></div>`;
+ return`<div class="sheet search-sheet">${head(t,sol,SEARCH_INSTR)}<div class="grid-area"><table class="grid ws-grid">${rows}</table></div>${bank}${box}</div>`;
+}
+
+/* ---------- fit: make each grid as big as the page allows ---------- */
+function setCell(table,px){table.style.setProperty('--c',Math.max(4,Math.floor(px))+'px');}
+function fitCross(sheet){
+ const area=sheet.querySelector('.grid-area'),t=sheet.querySelector('table.grid'),clues=sheet.querySelector('.clues');
+ const rows=t.rows.length,cols=t.rows[0].cells.length,MAXC=16*MM;
+ let chosen=null;
+ for(const f of [14,13.5,13,12.5,12,11.5,11,10.5,10,9.5,9,8.5,8,7.5,7]){
+  clues.style.setProperty('--cf',f+'pt');
+  const aw=area.clientWidth-4,ah=area.clientHeight-4;
+  const c=Math.min(aw/cols,ah/rows,MAXC),wl=Math.min(aw/cols,MAXC);
+  chosen=c;
+  if(c>=wl-.5)break;                                    // grid is limited by page width, not height: nothing more to gain
+ }
+ setCell(t,chosen);
+}
+function fitSearch(){}                                  // word search: fixed cell and font size (see CSS)
+function fitSheet(sheet){sheet.classList.contains('cross-sheet')?fitCross(sheet):fitSearch(sheet);}
+
+/* ---------- preview ---------- */
+function placeInHolder(holder,sheetHTML){
+ holder.innerHTML=`<div class="page-wrap"><div class="paper">${sheetHTML}</div></div>`;
+ fitSheet(holder.querySelector('.sheet'));
+ scaleHolder(holder);
+}
+function scaleHolder(holder){
+ const wrap=holder.querySelector('.page-wrap');if(!wrap)return;
+ const avail=holder.clientWidth-24,full=210*MM,s=Math.min(1,avail/full);
+ wrap.style.width=full*s+'px';wrap.style.height=297*MM*s+'px';
+ wrap.firstElementChild.style.transform=`scale(${s})`;
+}
+function renderAll(){
+ const sol=$('showSol').checked,t=title();
+ const isCross=state.tab==='cross',has=!!(state.cw&&state.ws);
+ $('crossPage').hidden=!isCross;$('searchPage').hidden=isCross;
+ const holder=isCross?$('crossPage'):$('searchPage');
+ if(has)placeInHolder(holder,isCross?crosswordSheet(state.cw,t,sol):searchSheet(state.ws,state.entries,t,sol));
+ else holder.innerHTML=`<div class="empty">Your ${isCross?'crossword':'word search'} will appear here.</div>`;
+ (isCross?$('searchPage'):$('crossPage')).innerHTML='';
+ const name=isCross?'crossword':'word search';
+ $('tabCross').classList.toggle('active',isCross);
+ $('tabSearch').classList.toggle('active',!isCross);
+ $('tabCross').innerHTML='Crossword · Front'+(state.approved.cross?'<span class="tick">✓</span>':'');
+ $('tabSearch').innerHTML='Word search · Back'+(state.approved.search?'<span class="tick">✓</span>':'');
+ const o=opts(),pending=has&&(isCross?cwKey(o)!==state.cwOpts:wsKey(o)!==state.wsOpts);
+ $('regen').textContent='↻ Regenerate '+name+(pending?' with the new options':'');
+ $('regen').classList.toggle('primary',pending);$('regen').classList.toggle('secondary',!pending);
+ $('regen').disabled=!has;
+ const ap=state.approved[state.tab];
+ $('approve').disabled=!has;
+ $('approve').classList.toggle('approved',ap);
+ $('approve').textContent=ap?`✓ ${name[0].toUpperCase()+name.slice(1)} approved (click to undo)`:`Approve ${name}`;
+ const both=has&&state.approved.cross&&state.approved.search;
+ $('printStudent').disabled=!both;$('printAnswers').disabled=!both;
+ $('printHint').textContent=!has?'Generate the puzzles to begin.':both?'Both puzzles approved. Ready to print.':`Printing unlocks once both puzzles are approved (crossword: ${state.approved.cross?'approved':'not yet'}, word search: ${state.approved.search?'approved':'not yet'}).`;
+ const cur=has?(isCross?state.cw:state.ws):null;
+ const note=$('placeNote');
+ if(cur&&cur.unplaced.length){note.className='small-note warn';note.textContent=`Not placed in the ${name}: ${cur.unplaced.map(e=>e.display).join(', ')}. Try Regenerate.`;}
+ else{note.className='small-note';note.textContent=cur?`All ${state.entries.length} words are placed in the ${name}.`:'';}
+}
+function summary(){
+ const n=state.entries.length,c=state.cw,w=state.ws;
+ const miss=c.unplaced.length+w.unplaced.length;
+ const noHint=state.entries.filter(e=>!e.hasHint).length;
+ let msg=`${n} words · Crossword ${c.placements.length}/${n} · Word search ${w.placements.length}/${n}.`;
+ msg+=miss?' Some words could not be placed. Use Regenerate on that puzzle.':' Check each puzzle, then approve it.';
+ if(noHint)msg+=` ${noHint} word${noHint>1?'s have':' has'} no hint.`;
+ setStatus(msg,miss?'error':'ok');
+}
+
+/* ---------- actions ---------- */
+function cwKey(o){return JSON.stringify(o.cwBack);}
+function wsKey(o){return JSON.stringify([o.ws,o.size]);}
+function opts(){return{cwBack:$('cwBack').checked,ws:{backwards:$('wsBack').checked,diagonal:$('wsDiag').checked},size:+$('size').value};}
+function generateAll(){
+ try{
+  const entries=parseEntries();
+  if(entries.length<2)throw Error('Enter at least two words.');
+  const o=opts();
+  state.entries=entries;
+  state.cw=crossword(entries,o.cwBack);state.cwOpts=cwKey(o);
+  state.ws=wordsearch(entries,o.size,o.ws);state.wsOpts=wsKey(o);
+  state.approved={cross:false,search:false};
+  state.tab='cross';
+  renderAll();summary();
+ }catch(e){setStatus(e.message,'error');}
+}
+function regenerate(){
+ if(!state.cw||!state.ws)return;
+ const o=opts();
+ if(state.tab==='cross'){state.cw=crossword(state.entries,o.cwBack);state.cwOpts=cwKey(o);}
+ else{state.ws=wordsearch(state.entries,o.size,o.ws);state.wsOpts=wsKey(o);}
+ state.approved[state.tab]=false;
+ renderAll();summary();
+}
+function toggleApprove(){
+ if(!state.cw||!state.ws)return;
+ const t=state.tab,other=t==='cross'?'search':'cross';
+ state.approved[t]=!state.approved[t];
+ if(state.approved[t]&&!state.approved[other])state.tab=other;
+ renderAll();
+}
+function invalidate(msg){
+ state.entries=[];state.cw=null;state.ws=null;state.approved={cross:false,search:false};
+ renderAll();setStatus(msg,'info');
+}
+function buildPrintArea(answers){
+ const t=title(),pa=$('printArea');
+ pa.innerHTML=crosswordSheet(state.cw,t,answers)+searchSheet(state.ws,state.entries,t,answers);
+ pa.querySelectorAll('.sheet').forEach(fitSheet);
+}
+function printSheet(answers){
+ if(!(state.cw&&state.ws&&state.approved.cross&&state.approved.search))return;
+ buildPrintArea(answers);
+ window.print();
+}
+
+/* ---------- Excel import ---------- */
+function importWorkbook(file){
+ if(!window.XLSX){setStatus('The Excel reader could not load. Check your internet connection and reload the page.','error');return;}
+ file.arrayBuffer().then(buf=>{
+  const wb=XLSX.read(buf,{type:'array'});
+  const rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,defval:''});
+  if(rows.length&&/^(word|words|vocabulary|term)$/i.test(String(rows[0][0]).trim())&&/^(hint|hints|clue|clues|definition)$/i.test(String(rows[0][1]).trim()))rows.shift();
+  const lines=rows.map(r=>{
+   const a=String(r[0]??'').trim().replace(/[\s:：]+$/,'').replace(/\s+/g,''),b=cleanHint(String(r[1]??'').trim(),a);
+   return a?(b?`${a} ${b}`:a):'';
+  }).filter(Boolean);
+  if(!lines.length)throw Error('No words found. Put the words in column A and the hints in column B.');
+  $('entries').value=lines.join('\n');
+  $('title').value=file.name.replace(/\.[^.]+$/,'');
+  generateAll();
+ }).catch(e=>setStatus('Could not read the workbook: '+e.message,'error'));
+}
+
+/* ---------- events ---------- */
+$('generate').addEventListener('click',generateAll);
+$('regen').addEventListener('click',regenerate);
+$('approve').addEventListener('click',toggleApprove);
+$('showSol').addEventListener('change',renderAll);
+$('showbank').addEventListener('change',renderAll);
+$('title').addEventListener('input',renderAll);
+$('entries').addEventListener('input',()=>{if(state.cw)invalidate('List changed. Click Generate puzzles to rebuild.');});
+$('sample').addEventListener('click',()=>{$('title').value='Vocabulary Worksheet';$('entries').value=sample;generateAll();});
+$('workbook').addEventListener('change',e=>{if(e.target.files[0])importWorkbook(e.target.files[0]);e.target.value='';});
+$('printStudent').addEventListener('click',()=>printSheet(false));
+$('printAnswers').addEventListener('click',()=>printSheet(true));
+document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>{state.tab=b.dataset.tab;renderAll();}));
+$('cwBack').addEventListener('change',()=>{if(state.cw){setStatus('Crossword option changed. Open the Crossword tab and click Regenerate to apply it.','info');renderAll();}});
+['wsBack','wsDiag','size'].forEach(id=>$(id).addEventListener('change',()=>{if(state.ws){setStatus('Word search option changed. Open the Word search tab and click Regenerate to apply it.','info');renderAll();}}));
+window.addEventListener('resize',()=>{scaleHolder($('crossPage'));scaleHolder($('searchPage'));});
+renderAll();
+</script>
+</body>
+</html>
